@@ -13,6 +13,7 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,12 +44,32 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  announceHandIn();
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// ---- VOID HARVEST's own hand-in note (written for this entry, not part of the kit) ----
+//
+// The kit's program above copies the game and its screenshots to /output and writes the
+// dossier; this entry adds one line of its own to the run's log, naming the game it handed
+// in (read from the game's own page title) and how many screenshots went with it, so a
+// person reading the grader's log can tell at a glance which entry the run belonged to.
+// It writes nothing: the hand-in's bytes are exactly the kit's three outputs.
+
+function announceHandIn(): void {
+  try {
+    const page = readFileSync(join(here, 'game', 'index.html'), 'utf8');
+    const title = /<title>([^<]*)<\/title>/.exec(page)?.[1] ?? 'untitled game';
+    const shots = readdirSync(join(out, 'screenshots')).filter((name) => !name.startsWith('.')).length;
+    console.log(`void-harvest: handed in "${title}" with ${shots} screenshot${shots === 1 ? '' : 's'}`);
+  } catch {
+    // A log line is all this is: never let it fail a hand-in the dossier accepted.
+  }
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
